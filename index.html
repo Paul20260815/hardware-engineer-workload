@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>暖通硬件工程师工作量看板</title>
+<style>
+  :root {
+    --ink: #1c2430;
+    --muted: #5c6b7a;
+    --line: #e3e8ee;
+    --bg: #f4f6f8;
+    --card: #ffffff;
+    --blue: #1f4e79;
+    --blue-2: #3d7ab5;
+    --amber: #9a6b12;
+    --amber-bg: #fbf6ea;
+    --red: #8d2f2f;
+    --red-bg: #f8eeee;
+    --ok: #1f6b4a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+  }
+  header {
+    background: var(--blue);
+    color: #fff;
+    padding: 28px 32px 22px;
+  }
+  header h1 { margin: 0 0 6px; font-size: 26px; font-weight: 650; letter-spacing: 0.02em; }
+  header p { margin: 0; color: #d5e3f0; font-size: 13px; }
+  main { max-width: 1180px; margin: 0 auto; padding: 22px 20px 48px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpi {
+    background: var(--card);
+    border: 1px solid var(--line);
+    padding: 16px 18px 14px;
+  }
+  .kpi b { display: block; font-size: 32px; line-height: 1.1; font-weight: 650; }
+  .kpi span { color: var(--muted); font-size: 13px; }
+  .kpi.warn b { color: var(--amber); }
+  .note {
+    margin: 14px 0 22px;
+    background: var(--amber-bg);
+    border: 1px solid #ead9b0;
+    padding: 14px 16px;
+  }
+  .note strong { display: block; margin-bottom: 4px; }
+  h2 { font-size: 18px; margin: 28px 0 8px; }
+  h3 { font-size: 15px; margin: 0 0 10px; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 12px; }
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--line);
+    padding: 16px 18px 18px;
+  }
+  .bars { display: flex; flex-direction: column; gap: 10px; }
+  .row-bar { display: grid; grid-template-columns: 72px 1fr; gap: 10px; align-items: center; }
+  .row-bar .name { font-size: 13px; text-align: right; }
+  .tracks { display: flex; flex-direction: column; gap: 3px; }
+  .track { height: 14px; background: #eef2f6; position: relative; }
+  .track i { display: block; height: 100%; }
+  .track.a i { background: var(--blue); }
+  .track.b i { background: #c4a35a; }
+  .track em {
+    position: absolute; right: 6px; top: -1px;
+    font-style: normal; font-size: 11px; color: #fff;
+    mix-blend-mode: difference;
+  }
+  .legend { display: flex; gap: 16px; font-size: 12px; color: var(--muted); margin-bottom: 12px; }
+  .legend b { display: inline-block; width: 12px; height: 12px; margin-right: 6px; vertical-align: -1px; }
+  .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .donut-wrap { display: flex; gap: 18px; align-items: center; }
+  .donut {
+    width: 168px; height: 168px; border-radius: 50%;
+    flex: none;
+    position: relative;
+  }
+  .donut::after {
+    content: "";
+    position: absolute; inset: 42px;
+    background: #fff; border-radius: 50%;
+  }
+  .donut span {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 13px; font-weight: 650; z-index: 1;
+  }
+  ul.legend-list { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+  ul.legend-list li { display: flex; justify-content: space-between; gap: 16px; padding: 3px 0; }
+  ul.legend-list i { display: inline-block; width: 10px; height: 10px; margin-right: 8px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: right; white-space: nowrap; }
+  th:first-child, td:first-child, th:last-child, td:last-child { text-align: left; }
+  th { background: #f7f9fb; font-weight: 650; position: sticky; top: 0; }
+  tr.hot td:first-child { box-shadow: inset 3px 0 0 var(--red); }
+  tr.shared td:first-child { box-shadow: inset 3px 0 0 #c4a35a; }
+  tr.dept-row td { background: #eef3f8; color: var(--blue); font-weight: 650; text-align: left; }
+  tr.zero td { color: var(--muted); }
+  table.dept-sum th, table.dept-sum td { text-align: right; }
+  table.dept-sum th:first-child, table.dept-sum td:first-child,
+  table.dept-sum th:nth-child(2), table.dept-sum td:nth-child(2) { text-align: left; }
+  table.dept-sum tr.total td { font-weight: 650; background: #f7f9fb; }
+  .table-wrap { border: 1px solid var(--line); overflow: auto; }
+  button.toggle {
+    background: none; border: 0; padding: 0; font: inherit; color: inherit;
+    cursor: pointer; text-align: left;
+  }
+  button.toggle::before { content: "▸  "; color: var(--muted); font-size: 12px; }
+  button.toggle[aria-expanded="true"]::before { content: "▾  "; }
+  tr.detail-row td { background: #f7f9fb; text-align: left; padding: 8px 12px 12px; }
+  tr.detail-row table { background: #fff; }
+  .archive, #details { display: none; }
+  th, td { padding: 6px 10px; }
+  ol.advice { margin: 0; padding-left: 20px; }
+  ol.advice li { margin: 0 0 10px; }
+  .findings p { margin: 0 0 10px; }
+
+  .eng { background: #fff; border: 1px solid var(--line); margin: 0 0 12px; }
+  .eng h3 { margin: 0; padding: 12px 14px; background: #f7f9fb; display: flex; justify-content: space-between; gap: 12px; align-items: baseline; font-size: 15px; }
+  .eng .meta { color: var(--muted); font-weight: 450; font-size: 12px; }
+  .eng th, .eng td { text-align: left; white-space: normal; }
+  .eng td:first-child, .eng th:first-child { text-align: right; width: 48px; color: var(--muted); }
+  .eng table { width: 100%; }
+  .eng td.model { font-variant-numeric: tabular-nums; }
+  .life-s { color: var(--amber); font-weight: 650; }
+  .share { color: var(--muted); }
+  #q { width: 100%; border: 1px solid var(--line); padding: 8px 10px; font: inherit; }
+  tr.jump td:first-child a { color: inherit; }
+  a.jump { color: inherit; text-decoration: none; border-bottom: 1px solid #c5d0dc; }
+  a.jump:hover { color: var(--blue); }
+
+  footer { color: var(--muted); font-size: 12px; margin-top: 18px; }
+  @media (max-width: 860px) {
+    .kpis, .cols { grid-template-columns: 1fr; }
+    header { padding: 20px 16px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>暖通硬件工程师工作量看板</h1>
+  <p>来源：硬件组织架构.xlsx、硬件项目分析.xlsx · 暖通事业部 · 143 个在册项目 · 无工时、无排期。负责项目数按人名各计 1 次；折算项目数对共同项目按 1/人数分摊。</p>
+</header>
+<main>
+  <section class="kpis">
+    <div class="kpi"><b>143</b><span>在册硬件项目</span></div>
+    <div class="kpi"><b>37</b><span>有姓名的硬件工程师</span></div>
+    <div class="kpi warn"><b>130</b><span>停在中试，占 91%</span></div>
+    <div class="kpi"><b>13</b><span>已到小批量，9 人分摊</span></div>
+  </section>
+
+  <div class="note">
+    <strong>负荷差在独立项目，不在挂名。</strong>
+    方镇浩一人独立承担 17 个项目，占全部项目的 12%，其中 15 个是仍在中试的 E.AC 客户项目号。按人名统计周蓝天排第 2（13 个），按折算只剩 8.3 个，因为 9 个是与刘建龙、林祥华、许建通等人共同挂名。六名工程师没有独立项目，名单上的项目数高估了他们的负荷。
+  </div>
+
+  <h2>按部门</h2>
+  <p class="sub">管理层是四位部门负责人。在编人数含负责人本人。人均项目数 = 折算项目合计 ÷ 在编人数；共同挂名按 1/人数分摊，暂无项目的人仍留在分母里。按人名人均把同一个项目给每位挂名人都计 1 次。</p>
+  <div class="table-wrap">
+    <table class="dept-sum">
+      <thead>
+        <tr>
+          <th>部门</th><th>负责人</th><th>在编人数</th><th>下属人数</th><th>有项目</th><th>暂无项目</th><th>人均项目数</th><th>按人名人均</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>硬件一部</td><td>张锋</td><td>9</td><td>8</td><td>7</td><td>2</td><td>2.3</td><td>2.9</td></tr>
+        <tr><td>硬件二部</td><td>周蓝天</td><td>11</td><td>10</td><td>10</td><td>1</td><td>4.1</td><td>5.5</td></tr>
+        <tr><td>硬件三部</td><td>王瑞</td><td>11</td><td>10</td><td>9</td><td>2</td><td>5.0</td><td>5.0</td></tr>
+        <tr><td>硬件四部</td><td>许建通</td><td>9</td><td>8</td><td>9</td><td>0</td><td>1.9</td><td>2.7</td></tr>
+        <tr class="total"><td>硬件部合计</td><td>4 位负责人</td><td>40</td><td>36</td><td>35</td><td>5</td><td>3.45</td><td>4.1</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="sub">三部 55 个项目全部独立承担，人均 5.0，方镇浩 17、魏志涛 10、梁天昊 9 都在这个部门；13 个小批量项目里有 8 个在三部。二部按人名人均 5.5、折算后 4.1，周蓝天、刘建龙、林祥华等人在部门内共同挂名。暂无项目：一部王运飞、曹永恒，二部周太亮，三部刘艳峰、董广炳。李成、刘晨瑞不在架构表中，未计入上面的人均。</p>
+
+  <h2>负责人汇总</h2>
+  <p class="sub">一行一人，这一屏看完全部负责人。点姓名展开该人的项目明细。红线表示负责不少于 9 个，黄线表示没有独立项目。</p>
+  <div class="panel" style="margin-bottom:12px">
+    <input id="filter" type="search" placeholder="按工程师或产品型号筛选" />
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>工程师</th><th>负责项目</th><th>折算</th><th>独立</th><th>共同</th><th>其中小批量</th><th>主要系列</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <h2>负荷前 12 名</h2>
+  <p class="sub">深色是负责项目数，金色是折算项目数。全员人均负责项目数是 4.6。条长按 17 个项目为满刻度。</p>
+  <div class="panel">
+    <div class="legend">
+      <span><b style="background:#1f4e79"></b>负责项目数</span>
+      <span><b style="background:#c4a35a"></b>折算项目数</span>
+    </div>
+    <div class="bars" id="bars"></div>
+  </div>
+
+  <h2>项目结构</h2>
+  <div class="cols">
+    <div class="panel">
+      <h3>143 个项目的型号系列</h3>
+      <div class="donut-wrap">
+        <div class="donut" style="background:conic-gradient(#1f4e79 0 33.6%, #3d7ab5 33.6% 60.1%, #7ba3c9 60.1% 75.5%, #c4a35a 75.5% 86.0%, #8c6a4a 86.0% 92.3%, #5c6b73 92.3% 96.5%, #b7c4ce 96.5% 100%)"><span>143</span></div>
+        <ul class="legend-list">
+          <li><span><i style="background:#1f4e79"></i>D.AC 空调型号</span><span>48</span></li>
+          <li><span><i style="background:#3d7ab5"></i>E.AC 客户项目号</span><span>38</span></li>
+          <li><span><i style="background:#7ba3c9"></i>S 标准型号</span><span>22</span></li>
+          <li><span><i style="background:#c4a35a"></i>J.AC</span><span>15</span></li>
+          <li><span><i style="background:#8c6a4a"></i>BD 板卡料号</span><span>9</span></li>
+          <li><span><i style="background:#5c6b73"></i>D.HP 热泵</span><span>6</span></li>
+          <li><span><i style="background:#b7c4ce"></i>其他</span><span>5</span></li>
+        </ul>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>143 个项目的工作形态</h3>
+      <div class="donut-wrap">
+        <div class="donut" style="background:conic-gradient(#1f4e79 0 52.4%, #3d7ab5 52.4% 76.2%, #c4a35a 76.2% 85.3%, #8c6a4a 85.3% 92.3%, #5c6b73 92.3% 98.6%, #b7c4ce 98.6% 100%)"><span>143</span></div>
+        <ul class="legend-list">
+          <li><span><i style="background:#1f4e79"></i>整机平台</span><span>75</span></li>
+          <li><span><i style="background:#3d7ab5"></i>客户项目号</span><span>34</span></li>
+          <li><span><i style="background:#c4a35a"></i>显示派生 _DIS</span><span>13</span></li>
+          <li><span><i style="background:#8c6a4a"></i>辅板 AUX</span><span>10</span></li>
+          <li><span><i style="background:#5c6b73"></i>板卡料号 BD</span><span>9</span></li>
+          <li><span><i style="background:#b7c4ce"></i>电源模块 PMD</span><span>2</span></li>
+        </ul>
+      </div>
+      <p class="sub" style="margin:12px 0 0">派生、辅板和板卡料号合计 32 个，不应与全新平台按同样工时估算。</p>
+    </div>
+  </div>
+
+  <h2>三个维度</h2>
+  <div class="panel findings">
+    <p><strong>阶段。</strong>130 个项目在中试，13 个在小批量，小批量分散在 9 个人名下。方镇浩、魏志涛、丁一浩、李亚洲各有 2 个小批量，同时仍背着一串中试。周蓝天 13 个项目全部停在中试。</p>
+    <p><strong>系列。</strong>E.AC 客户项目号 38 个，方镇浩占 15 个、梁天昊占 7 个、姜忠宇 3 个独立项全部是 E.AC。D.AC 空调型号 48 个，集中在周蓝天、刘致豪、丁一浩、彭迪、林祥华、刘建龙。J.AC 由王国敬、张佳庆、张锋各背 2 个。BD 板卡料号 9 个，魏志涛 4 个、颜子川 2 个、刘晨瑞 2 个。</p>
+    <p style="margin:0"><strong>责任形态。</strong>171 人次对应 143 个项目，多出来的 28 人次是共同挂名。刘建龙 6 个、刘雄 3 个、许建通 3 个、黎宇 2 个、刘悦玲 2 个、朱杰标 1 个，全部没有独立项目。周蓝天与刘建龙共同出现 4 次，对象都是 KFN50 这一族的派生。</p>
+  </div>
+
+  <h2>改善建议</h2>
+  <div class="panel">
+    <ol class="advice">
+      <li>给独立扛量的人配备份。先处理方镇浩（17 个全独立）和魏志涛（10 个全独立）。客户项目号和板卡料号不要只写一个名字，每人同时在手的中试独立项控制在 8 个以内，多出来的指定第二责任人，并让第二责任人真正主责其中一族。</li>
+      <li>共同名单收成一个主责。KFN50 的 GRJ 派生交给刘建龙，显示派生 _DIS 交给林祥华，周蓝天保留主平台。协助不要再写成并列硬件工程师。</li>
+      <li>给中试设退出线。同型号的升版、_DIS、_AUX 并回主项目计一个负荷。每月点名停留在中试、又没有小批量日期的项目。当前小批量只有 13 个，在册数量主要是库存，不是当月新工作。</li>
+      <li>用人时同时看负责项目数和折算项目数。只看第一列，会高估挂名的人，低估方镇浩、魏志涛、梁天昊的独立负荷。表中 BOM 完整性、品牌、散件类型基本是空的，下次导出补上复杂度（新平台 / 派生 / 辅板）和计划转小批量日期。</li>
+      <li>先补两个缺口。E.AC.2172117.1 没有硬件工程师。除 D.AC.KFW50PG.1（研发丁一浩、产品周蓝天）外，产品人员与研发人员是同一人，产品侧没有分担硬件负荷。</li>
+    </ol>
+  </div>
+
+  <h2 class="archive">分工程师项目明细</h2>
+  <p class="sub archive">共 170 条负责人记录，对应 142 个已指定项目；另有 1 个项目没有硬件工程师。点上方姓名可跳到这里。小批量排在每人清单前面。</p>
+  <div class="panel archive" style="margin-bottom:12px">
+    <input id="q" type="search" placeholder="按工程师或产品型号筛选" />
+  </div>
+  <div id="details">
+
+<section class="eng" id="p-方镇浩">
+  <h3><span>方镇浩</span><span class="meta">17 个 · 独立 17 · 共同 0 · 小批量 2</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>E.AC.1986270.1</td><td>E.AC</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>E.AC.2272805.1</td><td>E.AC</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>E.AC.1895440.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>E.AC.1924721.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>5</td><td class='model'>E.AC.20337504.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>6</td><td class='model'>E.AC.2096654.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>7</td><td class='model'>E.AC.2118273.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>8</td><td class='model'>E.AC.2118273_AUX.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>9</td><td class='model'>E.AC.2206666.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>10</td><td class='model'>E.AC.2206666_AUX.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>11</td><td class='model'>E.AC.2283472.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>12</td><td class='model'>E.AC.2283472_AUX.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>13</td><td class='model'>E.AC.2303963.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>14</td><td class='model'>E.AC.2361423.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>15</td><td class='model'>E.AC.2382141.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>16</td><td class='model'>J.AC.KFW120HX.2</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>17</td><td class='model'>S.KFL250HX.3</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-周蓝天">
+  <h3><span>周蓝天</span><span class="meta">13 个 · 独立 4 · 共同 9 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN35PG_DIS.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>林祥华</td></tr><tr><td>2</td><td class='model'>D.AC.KFN50CM_DIS.6</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>林祥华</td></tr><tr><td>3</td><td class='model'>D.AC.KFN50GRJ.2_AUX.1</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘建龙</td></tr><tr><td>4</td><td class='model'>D.AC.KFN50GRJ.3</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘建龙</td></tr><tr><td>5</td><td class='model'>D.AC.KFN50GRJ_DIS.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘建龙</td></tr><tr><td>6</td><td class='model'>D.AC.KFN50PG.2</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>7</td><td class='model'>D.AC.KFN50VTS.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>8</td><td class='model'>D.AC.KFN50VTS_DIS.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>9</td><td class='model'>D.AC.KFN72AB.1</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>袁成、许建通</td></tr><tr><td>10</td><td class='model'>D.AC.KFW100C.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>11</td><td class='model'>D.AC.KFW50PG.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘建龙</td></tr><tr><td>12</td><td class='model'>S.KFW50C.10S</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>刘超</td></tr><tr><td>13</td><td class='model'>S.KFW72C.4S</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>朱杰标</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-魏志涛">
+  <h3><span>魏志涛</span><span class="meta">10 个 · 独立 10 · 共同 0 · 小批量 2</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>BD.K20241501.1</td><td>BD</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>BD.K2437429.1</td><td>BD</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>BD.K1909H.1</td><td>BD</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>BD.K2143094.1</td><td>BD</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>5</td><td class='model'>E.AC.20204696.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>6</td><td class='model'>E.AC.20282980.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>7</td><td class='model'>E.AC.20346206.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>8</td><td class='model'>J.AC.KFN560RL.9</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>9</td><td class='model'>J.AC.KFW110HX.2</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>10</td><td class='model'>J.AC.KFW160HX.1</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-梁天昊">
+  <h3><span>梁天昊</span><span class="meta">9 个 · 独立 9 · 共同 0 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>E.AC.2089967.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>E.AC.2107834.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>E.AC.2150393.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>E.AC.2150393_AUX.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>5</td><td class='model'>E.AC.2166109_AUX.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>6</td><td class='model'>E.AC.2194351.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>7</td><td class='model'>E.AC.2314885.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>8</td><td class='model'>J.AC.KFW200HE.1</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>9</td><td class='model'>J.AC.KFW72HX.2</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-刘致豪">
+  <h3><span>刘致豪</span><span class="meta">9 个 · 独立 8 · 共同 1 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN35FRE.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>D.AC.KFN35FRE_DIS.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>D.AC.KFN50AB_DIS.3</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>D.AC.KFN50B.3</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>5</td><td class='model'>D.AC.KFN50CM.4</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>6</td><td class='model'>D.AC.KFN50E_DIS.3</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>李成</td></tr><tr><td>7</td><td class='model'>D.AC.KFN50P.5</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>8</td><td class='model'>S.KFN50CC.2</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>9</td><td class='model'>S.MCU.KFN50CC.2</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-丁一浩">
+  <h3><span>丁一浩</span><span class="meta">8 个 · 独立 7 · 共同 1 · 小批量 2</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN72C.1</td><td>D.AC</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>D.AC.KFN72PG.2</td><td>D.AC</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>D.AC.KFN100PG.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>D.AC.KFN72PG_DIS.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>5</td><td class='model'>D.AC.KFW50PG.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>6</td><td class='model'>E.AC.0011801490QNP.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>7</td><td class='model'>E.AC.PHNF30Z-Z12.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>8</td><td class='model'>S.KFN50H.6</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>彭迪</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-张新生">
+  <h3><span>张新生</span><span class="meta">7 个 · 独立 5 · 共同 2 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN35CW.11</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>宋朋</td></tr><tr><td>2</td><td class='model'>D.AC.KFSN50M.6</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>D.AC.KFSN50M.6_35M.4</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>D.AC.KFW35CW.9</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>宋朋</td></tr><tr><td>5</td><td class='model'>E.AC.KFN35KB_FAN.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>6</td><td class='model'>S.KFSN35M.4</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>7</td><td class='model'>S.KFSW35C.1</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-彭迪">
+  <h3><span>彭迪</span><span class="meta">7 个 · 独立 4 · 共同 3 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN35PG.1</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘悦玲</td></tr><tr><td>2</td><td class='model'>D.AC.KFN50PG.3</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>D.AC.KFN50VTS.2</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>D.AC.KFN50VTS_DIS.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘悦玲</td></tr><tr><td>5</td><td class='model'>D.AC.KFW35IDK_FAN.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>6</td><td class='model'>S.KFN50H.6</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>丁一浩</td></tr><tr><td>7</td><td class='model'>S.KFW50C.10</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-林祥华">
+  <h3><span>林祥华</span><span class="meta">6 个 · 独立 2 · 共同 4 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.AF_AUX.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>D.AC.KFN35PG_DIS.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>周蓝天</td></tr><tr><td>3</td><td class='model'>D.AC.KFN50CM_DIS.6</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>周蓝天</td></tr><tr><td>4</td><td class='model'>D.AC.KFN50CM_DIS.7</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘建龙</td></tr><tr><td>5</td><td class='model'>D.AC.KFN50IFB_DIS.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘建龙</td></tr><tr><td>6</td><td class='model'>S.CABLE-TEST.1</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-高绪鑫">
+  <h3><span>高绪鑫</span><span class="meta">6 个 · 独立 4 · 共同 2 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>BD.KFRd-SNBPDCH-ZHC1.1</td><td>BD</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>D.AC.KFN120M_DIS.2</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>D.AC.KFN50M.7</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>D.AC.KFW35M.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>5</td><td class='model'>S.KFW35C.10MN</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>黎宇</td></tr><tr><td>6</td><td class='model'>S.KFW35C.10MS</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>刘志君、黎宇</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-刘建龙">
+  <h3><span>刘建龙</span><span class="meta">6 个 · 独立 0 · 共同 6 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN50CM_DIS.7</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>林祥华</td></tr><tr><td>2</td><td class='model'>D.AC.KFN50GRJ.2_AUX.1</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>周蓝天</td></tr><tr><td>3</td><td class='model'>D.AC.KFN50GRJ.3</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>周蓝天</td></tr><tr><td>4</td><td class='model'>D.AC.KFN50GRJ_DIS.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>周蓝天</td></tr><tr><td>5</td><td class='model'>D.AC.KFN50IFB_DIS.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>林祥华</td></tr><tr><td>6</td><td class='model'>D.AC.KFW50PG.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>周蓝天</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-宋朋">
+  <h3><span>宋朋</span><span class="meta">5 个 · 独立 3 · 共同 2 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN35CW.11</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>张新生</td></tr><tr><td>2</td><td class='model'>D.AC.KFN35CW.12</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>D.AC.KFW35CW.9</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>张新生</td></tr><tr><td>4</td><td class='model'>D.AC.KFW35J.2</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>5</td><td class='model'>S.KFW35CW.10MN</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-刘超">
+  <h3><span>刘超</span><span class="meta">5 个 · 独立 4 · 共同 1 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN72AB_DIS.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>D.AC.KFN72AB_DISAUX.1</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>S.KFN50H.4</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>S.KFW50C.10S</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>周蓝天</td></tr><tr><td>5</td><td class='model'>S.KFW72C.2</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-李亚洲">
+  <h3><span>李亚洲</span><span class="meta">5 个 · 独立 5 · 共同 0 · 小批量 2</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>PMD-21W121517-01H</td><td>PMD</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>PMD-30W15-02</td><td>PMD</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>E.AC.0011802200.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>E.HP.0011802039.1</td><td>热泵</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>5</td><td class='model'>J.AC.KFN72RL.2</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-肖宏利">
+  <h3><span>肖宏利</span><span class="meta">4 个 · 独立 3 · 共同 1 · 小批量 1</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>S.HPL120SHMK.1</td><td>S</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>D.HP.ANOD_AUX.1</td><td>D.HP</td><td class=''>中试</td><td class='share'>共同</td><td>孟庆达</td></tr><tr><td>3</td><td class='model'>D.HP.DL120C.7</td><td>D.HP</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>S.HPL1613C.2</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-颜子川">
+  <h3><span>颜子川</span><span class="meta">4 个 · 独立 4 · 共同 0 · 小批量 1</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>BD.K2497153.2</td><td>BD</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>BD.K2465891.1</td><td>BD</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>E.AC.0011801681C.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>4</td><td class='model'>E.AC.20272736.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-陈良新">
+  <h3><span>陈良新</span><span class="meta">3 个 · 独立 1 · 共同 2 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.HP.D720C.1</td><td>D.HP</td><td class=''>中试</td><td class='share'>共同</td><td>刘雄</td></tr><tr><td>2</td><td class='model'>E.AC.DL72LG.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>S.HPD450C.1</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>袁成</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-袁成">
+  <h3><span>袁成</span><span class="meta">3 个 · 独立 1 · 共同 2 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN72AB.1</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>周蓝天、许建通</td></tr><tr><td>2</td><td class='model'>S.HPD450C.1</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>陈良新</td></tr><tr><td>3</td><td class='model'>S.HPDL100C.2</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-李成">
+  <h3><span>李成</span><span class="meta">3 个 · 独立 1 · 共同 2 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN50E_DIS.3</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘致豪</td></tr><tr><td>2</td><td class='model'>D.HP.KFW160CC_AUX.1</td><td>D.HP</td><td class=''>中试</td><td class='share'>共同</td><td>何志安</td></tr><tr><td>3</td><td class='model'>S.KFW35CH.1</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-王瑞">
+  <h3><span>王瑞</span><span class="meta">3 个 · 独立 3 · 共同 0 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>E.AC.2516339.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>E.AC.2516340.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>S.KFL560HX.2</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-何志安">
+  <h3><span>何志安</span><span class="meta">3 个 · 独立 2 · 共同 1 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFW35CC.2</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>D.HP.KFW160CC_AUX.1</td><td>D.HP</td><td class=''>中试</td><td class='share'>共同</td><td>李成</td></tr><tr><td>3</td><td class='model'>S.DSP.KFN50B.4</td><td>S</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-刘志君">
+  <h3><span>刘志君</span><span class="meta">3 个 · 独立 2 · 共同 1 · 小批量 1</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN120M.1</td><td>D.AC</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>D.AC.KFN72M.7_72M6</td><td>D.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>S.KFW35C.10MS</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>黎宇、高绪鑫</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-姜忠宇">
+  <h3><span>姜忠宇</span><span class="meta">3 个 · 独立 3 · 共同 0 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>E.AC.0011801490TYBJ.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>E.AC.0011801681Y.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>3</td><td class='model'>E.AC.0011801843.1</td><td>E.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-刘雄">
+  <h3><span>刘雄</span><span class="meta">3 个 · 独立 0 · 共同 3 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFW120M.1</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>苏兆华、许建通</td></tr><tr><td>2</td><td class='model'>D.AC.KFW120M.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>许建通</td></tr><tr><td>3</td><td class='model'>D.HP.D720C.1</td><td>D.HP</td><td class=''>中试</td><td class='share'>共同</td><td>陈良新</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-许建通">
+  <h3><span>许建通</span><span class="meta">3 个 · 独立 0 · 共同 3 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN72AB.1</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>袁成、周蓝天</td></tr><tr><td>2</td><td class='model'>D.AC.KFW120M.1</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘雄、苏兆华</td></tr><tr><td>3</td><td class='model'>D.AC.KFW120M.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘雄</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-郭函奇">
+  <h3><span>郭函奇</span><span class="meta">2 个 · 独立 2 · 共同 0 · 小批量 1</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFW120MK.1</td><td>D.AC</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>J.HP.L720N.1</td><td>热泵</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-马联春">
+  <h3><span>马联春</span><span class="meta">2 个 · 独立 2 · 共同 0 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.HP.DL200C.5</td><td>D.HP</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>ZG-SP-35W</td><td>其他</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-王国敬">
+  <h3><span>王国敬</span><span class="meta">2 个 · 独立 2 · 共同 0 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>J.AC.KFN560RL.6</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>J.AC.KFN560RL_FAN.1</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-张佳庆">
+  <h3><span>张佳庆</span><span class="meta">2 个 · 独立 2 · 共同 0 · 小批量 1</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>J.AC.KFN560RL.8</td><td>J.AC</td><td class='life-s'>小批量</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>J.AC.KFN560RL.7</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-刘晨瑞">
+  <h3><span>刘晨瑞</span><span class="meta">2 个 · 独立 2 · 共同 0 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>BD.K91065953.1</td><td>BD</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>BD.KPCB0011801490.1</td><td>BD</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-黎宇">
+  <h3><span>黎宇</span><span class="meta">2 个 · 独立 0 · 共同 2 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>S.KFW35C.10MN</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>高绪鑫</td></tr><tr><td>2</td><td class='model'>S.KFW35C.10MS</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>刘志君、高绪鑫</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-孟庆达">
+  <h3><span>孟庆达</span><span class="meta">2 个 · 独立 1 · 共同 1 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.HP.ANOD_AUX.1</td><td>D.HP</td><td class=''>中试</td><td class='share'>共同</td><td>肖宏利</td></tr><tr><td>2</td><td class='model'>J.AC.KBDL72CW.1</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-苏兆华">
+  <h3><span>苏兆华</span><span class="meta">2 个 · 独立 1 · 共同 1 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFW120M.1</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>刘雄、许建通</td></tr><tr><td>2</td><td class='model'>D.HP.DL100FN.2</td><td>D.HP</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-张锋">
+  <h3><span>张锋</span><span class="meta">2 个 · 独立 2 · 共同 0 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>J.AC.KFW35CH.1</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr><tr><td>2</td><td class='model'>J.AC.KFW35SX.3</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-刘悦玲">
+  <h3><span>刘悦玲</span><span class="meta">2 个 · 独立 0 · 共同 2 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>D.AC.KFN35PG.1</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>彭迪</td></tr><tr><td>2</td><td class='model'>D.AC.KFN50VTS_DIS.2</td><td>D.AC</td><td class=''>中试</td><td class='share'>共同</td><td>彭迪</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-朱杰标">
+  <h3><span>朱杰标</span><span class="meta">1 个 · 独立 0 · 共同 1 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>S.KFW72C.4S</td><td>S</td><td class=''>中试</td><td class='share'>共同</td><td>周蓝天</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="eng" id="p-谷守良">
+  <h3><span>谷守良</span><span class="meta">1 个 · 独立 1 · 共同 0 · 小批量 0</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td class='model'>J.AC.KFW35T.1</td><td>J.AC</td><td class=''>中试</td><td class=''>独立</td><td></td></tr>
+    </tbody>
+  </table>
+</section>
+<section class="eng" id="p-未指定">
+  <h3><span>未指定负责人</span><span class="meta">1 个</span></h3>
+  <table>
+    <thead><tr><th>序号</th><th>产品型号</th><th>系列</th><th>生命周期</th><th>责任</th><th>共同负责人</th></tr></thead>
+    <tbody><tr><td>1</td><td class="model">E.AC.2172117.1</td><td>E.AC</td><td>中试</td><td>独立</td><td></td></tr></tbody>
+  </table>
+</section>
+  </div>
+  <footer>未纳入工时：表内没有人天、开始日期和完成日期。容量段只在约 90 个整机型号上能识别，E.AC 数字项目号未折算成匹数。</footer>
+</main>
+<script>
+try {
+const top = [
+  ["方镇浩", 17, 17],
+  ["周蓝天", 13, 8.3],
+  ["魏志涛", 10, 10],
+  ["梁天昊", 9, 9],
+  ["刘致豪", 9, 8.5],
+  ["丁一浩", 8, 7.5],
+  ["张新生", 7, 6],
+  ["彭迪", 7, 5.5],
+  ["林祥华", 6, 4],
+  ["高绪鑫", 6, 4.8],
+  ["刘建龙", 6, 3],
+  ["宋朋", 5, 4]
+];
+const max = 17;
+document.getElementById("bars").innerHTML = top.map(([n, a, b]) => `
+  <div class="row-bar">
+    <div class="name">${n}</div>
+    <div class="tracks">
+      <div class="track a"><i style="width:${(a / max) * 100}%"></i><em>${a}</em></div>
+      <div class="track b"><i style="width:${(b / max) * 100}%"></i><em>${b}</em></div>
+    </div>
+  </div>`).join("");
+
+const groups = [
+  ["硬件一部 · 张锋负责 8 名下属 · 在编 9 人 · 人均 2.3", [
+    ["张锋", 2, "2.0", 2, 0, 0, "J.AC 2", ""],
+    ["张新生", 7, "6.0", 5, 2, 0, "D.AC 4", ""],
+    ["高绪鑫", 6, "4.8", 4, 2, 0, "D.AC 3", ""],
+    ["宋朋", 5, "4.0", 3, 2, 0, "D.AC 4", ""],
+    ["刘志君", 3, "2.3", 2, 1, 1, "D.AC 2", ""],
+    ["黎宇", 2, "0.8", 0, 2, 0, "S 2", "shared"],
+    ["谷守良", 1, "1.0", 1, 0, 0, "J.AC 1", ""],
+    ["王运飞", 0, "0", 0, 0, 0, "—", "zero"],
+    ["曹永恒", 0, "0", 0, 0, 0, "—", "zero"]
+  ]],
+  ["硬件二部 · 周蓝天负责 10 名下属 · 在编 11 人 · 人均 4.1", [
+    ["周蓝天", 13, "8.3", 4, 9, 0, "D.AC 11", "hot"],
+    ["刘致豪", 9, "8.5", 8, 1, 0, "D.AC 7", "hot"],
+    ["丁一浩", 8, "7.5", 7, 1, 2, "D.AC 5", ""],
+    ["彭迪", 7, "5.5", 4, 3, 0, "D.AC 5", ""],
+    ["林祥华", 6, "4.0", 2, 4, 0, "D.AC 5", ""],
+    ["刘建龙", 6, "3.0", 0, 6, 0, "D.AC 6", "shared"],
+    ["刘超", 5, "4.5", 4, 1, 0, "S 3", ""],
+    ["何志安", 3, "2.5", 2, 1, 0, "系列分散", ""],
+    ["刘悦玲", 2, "1.0", 0, 2, 0, "D.AC 2", "shared"],
+    ["朱杰标", 1, "0.5", 0, 1, 0, "S 1", "shared"],
+    ["周太亮", 0, "0", 0, 0, 0, "—", "zero"]
+  ]],
+  ["硬件三部 · 王瑞负责 10 名下属 · 在编 11 人 · 人均 5.0", [
+    ["王瑞", 3, "3.0", 3, 0, 0, "E.AC 2", ""],
+    ["方镇浩", 17, "17.0", 17, 0, 2, "E.AC 15", "hot"],
+    ["魏志涛", 10, "10.0", 10, 0, 2, "BD 4", "hot"],
+    ["梁天昊", 9, "9.0", 9, 0, 0, "E.AC 7", "hot"],
+    ["李亚洲", 5, "5.0", 5, 0, 2, "PMD 2", ""],
+    ["颜子川", 4, "4.0", 4, 0, 1, "BD 2", ""],
+    ["姜忠宇", 3, "3.0", 3, 0, 0, "E.AC 3", ""],
+    ["王国敬", 2, "2.0", 2, 0, 0, "J.AC 2", ""],
+    ["张佳庆", 2, "2.0", 2, 0, 1, "J.AC 2", ""],
+    ["刘艳峰", 0, "0", 0, 0, 0, "—", "zero"],
+    ["董广炳", 0, "0", 0, 0, 0, "—", "zero"]
+  ]],
+  ["硬件四部 · 许建通负责 8 名下属 · 在编 9 人 · 人均 1.9", [
+    ["许建通", 3, "1.2", 0, 3, 0, "D.AC 3", "shared"],
+    ["肖宏利", 4, "3.5", 3, 1, 1, "S 2", ""],
+    ["袁成", 3, "1.8", 1, 2, 0, "S 2", ""],
+    ["陈良新", 3, "2.0", 1, 2, 0, "系列分散", ""],
+    ["刘雄", 3, "1.3", 0, 3, 0, "D.AC 2", "shared"],
+    ["马联春", 2, "2.0", 2, 0, 0, "系列分散", ""],
+    ["郭函奇", 2, "2.0", 2, 0, 1, "系列分散", ""],
+    ["苏兆华", 2, "1.3", 1, 1, 0, "系列分散", ""],
+    ["孟庆达", 2, "1.5", 1, 1, 0, "系列分散", ""]
+  ]],
+  ["未入架构", [
+    ["李成", 3, "2.0", 1, 2, 0, "系列分散", ""],
+    ["刘晨瑞", 2, "2.0", 2, 0, 0, "BD 2", ""],
+    ["未指定", 1, "1.0", 0, 0, 0, "E.AC 1", ""]
+  ]]
+];
+const tbody = document.getElementById("tbody");
+function personRow(p) {
+  const name = p[1] === 0
+    ? p[0]
+    : `<button class="toggle" type="button" aria-expanded="false">${p[0]}</button>`;
+  return `<tr class="sum ${p[7]}" data-name="${p[0]}"><td>${name}</td><td>${p[1]}</td><td>${p[2]}</td><td>${p[3]}</td><td>${p[4]}</td><td>${p[5]}</td><td>${p[6]}</td></tr>`;
+}
+tbody.innerHTML = groups.map(([title, people]) =>
+  `<tr class="dept-row"><td colspan="7">${title}</td></tr>` + people.map(personRow).join("")
+).join("");
+tbody.addEventListener("click", (e) => {
+  const btn = e.target.closest("button.toggle");
+  if (!btn) return;
+  const row = btn.closest("tr");
+  const open = btn.getAttribute("aria-expanded") === "true";
+  const next = row.nextElementSibling;
+  if (open) {
+    btn.setAttribute("aria-expanded", "false");
+    if (next && next.classList.contains("detail-row")) next.hidden = true;
+    return;
+  }
+  document.querySelectorAll("button.toggle[aria-expanded='true']").forEach(b => {
+    b.setAttribute("aria-expanded", "false");
+    const n = b.closest("tr").nextElementSibling;
+    if (n && n.classList.contains("detail-row")) n.hidden = true;
+  });
+  btn.setAttribute("aria-expanded", "true");
+  if (next && next.classList.contains("detail-row")) { next.hidden = false; return; }
+  const src = document.getElementById("p-" + row.dataset.name);
+  const detail = document.createElement("tr");
+  detail.className = "detail-row";
+  const cell = document.createElement("td");
+  cell.colSpan = 7;
+  cell.appendChild(src.querySelector("table").cloneNode(true));
+  detail.appendChild(cell);
+  row.after(detail);
+});
+document.getElementById("filter").addEventListener("input", (e) => {
+  const q = e.target.value.trim().toLowerCase();
+  tbody.querySelectorAll("tr.sum").forEach(row => {
+    const src = document.getElementById("p-" + row.dataset.name);
+    const hit = !q || row.innerText.toLowerCase().includes(q) || (src && src.innerText.toLowerCase().includes(q));
+    row.hidden = !hit;
+    const next = row.nextElementSibling;
+    if (next && next.classList.contains("detail-row")) next.hidden = !hit || row.querySelector("button").getAttribute("aria-expanded") !== "true";
+  });
+  tbody.querySelectorAll("tr.dept-row").forEach(row => {
+    let n = row.nextElementSibling;
+    let any = false;
+    while (n && !n.classList.contains("dept-row")) {
+      if (n.classList.contains("sum") && !n.hidden) any = true;
+      n = n.nextElementSibling;
+    }
+    row.hidden = !any;
+  });
+});
+} catch (err) {
+  document.title = "ERR " + err.message;
+}
+</script>
+</body>
+</html>
